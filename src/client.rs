@@ -243,7 +243,8 @@ impl OscClient {
         Ok(cmd!(self, |c| mgmt::bus_present(c).await?))
     }
 
-    /// Probe the rates for the bus; the host stays at the found rate.
+    /// Probe the rates for the bus; the bus controller stays at the found
+    /// rate.
     #[wasm_bindgen(js_name = findBusBaud)]
     pub async fn find_bus_baud(&self) -> Result<Option<Ts<BaudRate>>, JsError> {
         match cmd!(self, |c| mgmt::find_bus_baud(c).await?) {
@@ -252,11 +253,11 @@ impl OscClient {
         }
     }
 
-    /// Host-side UART rate only; `setBaud` migrates a fleet.
-    #[wasm_bindgen(js_name = hostBaud)]
-    pub async fn host_baud(&self, rate: Ts<BaudRate>) -> Result<(), JsError> {
+    /// The bus controller's UART rate only; `setBaud` migrates a fleet.
+    #[wasm_bindgen(js_name = busBaud)]
+    pub async fn bus_baud(&self, rate: Ts<BaudRate>) -> Result<(), JsError> {
         let rate: BaudRate = rate.to_rust()?;
-        cmd!(self, |c| c.host_baud(rate.into()).await?);
+        cmd!(self, |c| c.bus_baud(rate.into()).await?);
         Ok(())
     }
 
