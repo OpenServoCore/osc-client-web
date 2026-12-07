@@ -18,7 +18,8 @@ use osc_client::descriptor as desc;
 use osc_client::pipe::Pipe;
 use osc_client::webusb::{UsbDevice, WebUsbPipe, close_device};
 use osc_client::{
-    Client, Error, Id, Inst, Opcode, Outcome, ResultCode, common, mgmt, pos_lut, store_state,
+    Client, Error, Id, Inst, Invalid, Opcode, Outcome, ResultCode, common, mgmt, pos_lut,
+    store_state,
 };
 use osc_protocol::build;
 use osc_servo_abi::tel::RowCheck;
@@ -573,7 +574,7 @@ async fn burst<P: Pipe>(
     window: Duration,
 ) -> Result<TelBurst, JsError> {
     let mut p = vec![0u8; arm.1.len() + 4];
-    let n = build::write(&mut p, arm.0, arm.1).map_err(|_| Error::Servo(ResultCode::Limit))?;
+    let n = build::write(&mut p, arm.0, arm.1).map_err(|_| Error::Invalid(Invalid::TooLong))?;
     let inst = Inst::instruction(Opcode::Write, 0);
     // The pipe guard must outlast the whole burst (see exchange_stream),
     // and the caller's own guard has to survive the detour.

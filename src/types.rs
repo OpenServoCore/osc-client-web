@@ -193,10 +193,15 @@ pub enum ImageCheck {
     },
 }
 
-impl From<Result<osc_client::boot::Image, osc_client::boot::ImageError>> for ImageCheck {
-    fn from(r: Result<osc_client::boot::Image, osc_client::boot::ImageError>) -> Self {
+/// A refusal this build does not know stays the error it is.
+impl TryFrom<Result<osc_client::boot::Image, osc_client::boot::ImageError>> for ImageCheck {
+    type Error = osc_client::boot::ImageError;
+
+    fn try_from(
+        r: Result<osc_client::boot::Image, osc_client::boot::ImageError>,
+    ) -> Result<Self, Self::Error> {
         use osc_client::boot::ImageError;
-        match r {
+        Ok(match r {
             Ok(i) => ImageCheck::Ok {
                 compat: i.compat(),
                 version: boot_version(i.version()),
@@ -205,7 +210,8 @@ impl From<Result<osc_client::boot::Image, osc_client::boot::ImageError>> for Ima
             Err(ImageError::Elf) => ImageCheck::Elf,
             Err(ImageError::TooShort { len }) => ImageCheck::TooShort { len: len as u32 },
             Err(ImageError::Misaligned { len }) => ImageCheck::Misaligned { len: len as u32 },
-        }
+            Err(e) => return Err(e),
+        })
     }
 }
 
@@ -239,15 +245,19 @@ pub enum InstallVerdict {
     },
 }
 
-impl From<osc_client::boot::InstallError> for InstallVerdict {
-    fn from(e: osc_client::boot::InstallError) -> Self {
+/// A stop this build does not know stays the error it is.
+impl TryFrom<osc_client::boot::InstallError> for InstallVerdict {
+    type Error = osc_client::boot::InstallError;
+
+    fn try_from(e: osc_client::boot::InstallError) -> Result<Self, Self::Error> {
         use osc_client::boot::InstallError as E;
-        match e {
+        Ok(match e {
             E::NoDevice => InstallVerdict::NoDevice,
             E::Incompatible { image, device } => InstallVerdict::Incompatible { image, device },
             E::TooLarge { size, capacity } => InstallVerdict::TooLarge { size, capacity },
             E::CrcMismatch { image, device } => InstallVerdict::CrcMismatch { image, device },
-        }
+            other => return Err(other),
+        })
     }
 }
 
@@ -634,6 +644,7 @@ impl From<&desc::Field> for Field {
             access: match f.access {
                 desc::Access::Ro => Access::Ro,
                 desc::Access::Rw => Access::Rw,
+                _ => Access::Ro,
             },
             kind: match f.kind {
                 desc::Kind::Uint => Kind::Uint,
@@ -641,6 +652,7 @@ impl From<&desc::Field> for Field {
                 desc::Kind::Bool => Kind::Bool,
                 desc::Kind::Enum => Kind::Enum,
                 desc::Kind::Bytes => Kind::Bytes,
+                _ => Kind::Bytes,
             },
             min: f.min,
             max: f.max,

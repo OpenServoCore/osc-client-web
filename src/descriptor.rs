@@ -102,6 +102,11 @@ impl Registry {
             },
             desc::Selection::Incompatible { newest } => Selection::Incompatible { newest },
             desc::Selection::UnknownModel => Selection::UnknownModel,
+            _ => {
+                return Err(JsError::new(
+                    "a layout verdict this osc-client-web does not know",
+                ));
+            }
         };
         Ok(sel.into_ts()?)
     }
