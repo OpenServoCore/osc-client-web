@@ -53,15 +53,17 @@ pub struct Diag {
     pub mcause: u32,
     pub mepc: u32,
     pub mtval: u32,
-    pub hse_fail: u32,
+    pub crystal_fail: u32,
     pub resets: u32,
     pub uptime_ms: u32,
 }
 
-/// The adapter's INFO (link sec 4.1).
+/// The adapter's INFO (adapter-protocol sec 5.1).
 #[derive(Debug, Clone, Copy, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub struct LinkInfo {
+pub struct AdapterInfo {
+    /// The adapter protocol version.
+    pub version: u8,
     /// Feature bits: 0 instrument, 1 rails, 2 adapter IAP, 3 tinyboot.
     pub features: u16,
     pub ticks_per_us: u32,
@@ -75,16 +77,17 @@ pub struct LinkInfo {
     pub diag: Diag,
 }
 
-impl From<osc_client::session::LinkInfo> for LinkInfo {
-    fn from(i: osc_client::session::LinkInfo) -> Self {
+impl From<osc_client::AdapterInfo> for AdapterInfo {
+    fn from(i: osc_client::AdapterInfo) -> Self {
         let d = i.diag;
-        LinkInfo {
-            features: i.features,
+        AdapterInfo {
+            version: i.version,
+            features: i.features.0,
             ticks_per_us: i.ticks_per_us,
             max_request: i.max_request,
             max_response: i.max_response,
             max_tb_payload: i.max_tb_payload,
-            mode: i.mode,
+            mode: i.mode.as_byte(),
             bps: i.bps,
             deadline_us: i.deadline_us,
             diag: Diag {
@@ -94,7 +97,7 @@ impl From<osc_client::session::LinkInfo> for LinkInfo {
                 mcause: d.cause,
                 mepc: d.pc,
                 mtval: d.addr,
-                hse_fail: d.hse_fail,
+                crystal_fail: d.crystal_fail,
                 resets: d.resets,
                 uptime_ms: d.uptime_ms,
             },
@@ -439,7 +442,7 @@ pub struct TelBurst {
     #[tsify(type = "Uint8Array[]")]
     pub frames: Vec<serde_bytes::ByteBuf>,
     pub complete: bool,
-    /// Engine tick at the terminal (`LinkInfo.ticksPerUs` converts).
+    /// Engine tick at the terminal (`AdapterInfo.ticksPerUs` converts).
     pub tick: u32,
     /// Engine-counted clean statuses (ack + frames).
     pub statuses: u16,
