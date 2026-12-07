@@ -65,7 +65,7 @@ fn version(fw: u16) -> Version {
 /// it has none.
 #[wasm_bindgen(js_name = parseImage)]
 pub fn parse_image(bytes: &[u8]) -> Result<Ts<ImageCheck>, JsError> {
-    let check = ImageCheck::from(osc_client::boot::Image::parse(bytes.to_vec()));
+    let check = ImageCheck::try_from(osc_client::boot::Image::parse(bytes.to_vec()))?;
     Ok(check.into_ts()?)
 }
 
@@ -250,12 +250,12 @@ mod tests {
     #[test]
     fn store_state_mirrors_the_bits_the_modes_and_the_refusal() {
         use osc_client::store_state::{self, CALIB_DEFAULTS, UNSAVED, fault};
-        let s = StoreState::from(store_state::StoreState {
-            status: CALIB_DEFAULTS | UNSAVED,
-            refused: 0b1100,
-            fault_code: fault::CONFIG,
-            refused_modes: vec!["Velocity".into(), "Position".into()],
-        });
+        let mut raw = store_state::StoreState::default();
+        raw.status = CALIB_DEFAULTS | UNSAVED;
+        raw.refused = 0b1100;
+        raw.fault_code = fault::CONFIG;
+        raw.refused_modes = vec!["Velocity".into(), "Position".into()];
+        let s = StoreState::from(raw);
         assert_eq!(s.defaults, ["CALIB"]);
         assert_eq!(s.settings, "defaults: CALIB");
         assert!(s.unsaved);
@@ -269,12 +269,7 @@ mod tests {
                 store_state::NOT_SAVED
             ]
         );
-        let clean = StoreState::from(store_state::StoreState {
-            status: 0,
-            refused: 0,
-            fault_code: fault::NONE,
-            refused_modes: Vec::new(),
-        });
+        let clean = StoreState::from(store_state::StoreState::default());
         assert_eq!(clean.settings, "loaded");
         assert!(clean.messages.is_empty());
         assert_eq!(fault_name(fault::STALL).as_deref(), Some("stall"));

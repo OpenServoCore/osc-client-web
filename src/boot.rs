@@ -29,7 +29,7 @@ pub async fn install<P: Pipe>(
 ) -> Result<InstallVerdict, Error> {
     match boot::install(c, uid, image, progress).await {
         Ok(()) => Ok(InstallVerdict::Installed),
-        Err(Error::Install(e)) => Ok(e.into()),
+        Err(Error::Install(e)) => InstallVerdict::try_from(e).map_err(Error::Install),
         Err(Error::Boot(s)) => Ok(InstallVerdict::Status { status: s.into() }),
         Err(e) => Err(e),
     }
@@ -205,23 +205,23 @@ mod tests {
     fn image_check_reads_the_tail_or_names_the_refusal() {
         let img = image(1002, 0x1234_5678, pack_version(1, 2, 3));
         assert_eq!(
-            ImageCheck::from(Image::parse(img.bytes().to_vec())),
-            ImageCheck::Ok {
+            ImageCheck::try_from(Image::parse(img.bytes().to_vec())),
+            Ok(ImageCheck::Ok {
                 compat: 0x1234_5678,
                 version: Version(1, 2, 3),
                 size: 1002,
-            }
+            })
         );
         let mut elf = b"\x7FELF".to_vec();
         elf.resize(26, 0);
-        assert_eq!(ImageCheck::from(Image::parse(elf)), ImageCheck::Elf);
+        assert_eq!(ImageCheck::try_from(Image::parse(elf)), Ok(ImageCheck::Elf));
         assert_eq!(
-            ImageCheck::from(Image::parse(vec![0; 5])),
-            ImageCheck::TooShort { len: 5 }
+            ImageCheck::try_from(Image::parse(vec![0; 5])),
+            Ok(ImageCheck::TooShort { len: 5 })
         );
         assert_eq!(
-            ImageCheck::from(Image::parse(vec![0; 24])),
-            ImageCheck::Misaligned { len: 24 }
+            ImageCheck::try_from(Image::parse(vec![0; 24])),
+            Ok(ImageCheck::Misaligned { len: 24 })
         );
     }
 }
