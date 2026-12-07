@@ -32,8 +32,8 @@ use crate::descriptor::Descriptor;
 #[cfg(feature = "fake")]
 use crate::types::FakeServo;
 use crate::types::{
-    Alive, BaudRate, BootRow, DeadlineRewrite, Found, Health, Identity, InstallVerdict, LinkInfo,
-    Ping, PosLut, Rails, StoreState, TelBurst, TelChunk, tel_chunks,
+    AdapterInfo, Alive, BaudRate, BootRow, DeadlineRewrite, Found, Health, Identity,
+    InstallVerdict, Ping, PosLut, Rails, StoreState, TelBurst, TelChunk, tel_chunks,
 };
 
 /// Floor under `setGuard`: below this the watchdog would fire inside a
@@ -95,7 +95,7 @@ macro_rules! cmd {
 #[wasm_bindgen]
 pub struct OscClient {
     inner: RefCell<State>,
-    info: Cell<osc_client::session::LinkInfo>,
+    info: Cell<osc_client::AdapterInfo>,
 }
 
 #[wasm_bindgen]
@@ -199,9 +199,9 @@ impl OscClient {
         }
     }
 
-    #[wasm_bindgen(js_name = linkInfo)]
-    pub fn link_info(&self) -> Result<Ts<LinkInfo>, JsError> {
-        Ok(LinkInfo::from(self.info.get()).into_ts()?)
+    #[wasm_bindgen(js_name = adapterInfo)]
+    pub fn adapter_info(&self) -> Result<Ts<AdapterInfo>, JsError> {
+        Ok(AdapterInfo::from(self.info.get()).into_ts()?)
     }
 
     /// Client-side watchdog on pipe delivery, for every later command.
@@ -515,7 +515,7 @@ impl OscClient {
     }
 }
 
-/// The simulated adapter: the production link server and servo stacks over
+/// The simulated adapter: the production adapter server and servo stacks over
 /// the DES sim, in the wasm module. Sim time, so every window resolves at
 /// once and a run is deterministic.
 #[cfg(feature = "fake")]
