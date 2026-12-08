@@ -157,7 +157,7 @@ impl From<&osc_client::boot::BootDevice> for BootRow {
     fn from(d: &osc_client::boot::BootDevice) -> Self {
         let i = d.info;
         BootRow {
-            uid: crate::uid::boot_to_hex(&d.uid),
+            uid: crate::uid::boot_to_hex(d.uid.as_bytes()),
             compat: i.compat,
             app_version: (i.app_version != 0xFFFF).then(|| boot_version(i.app_version)),
             boot_version: boot_version(i.boot_version),
@@ -278,9 +278,9 @@ pub enum BootStatus {
     Incompatible,
 }
 
-impl From<osc_client::boot::Status> for BootStatus {
-    fn from(s: osc_client::boot::Status) -> Self {
-        use osc_client::boot::Status as S;
+impl From<osc_client::boot::TbStatus> for BootStatus {
+    fn from(s: osc_client::boot::TbStatus) -> Self {
+        use osc_client::boot::TbStatus as S;
         match s {
             S::Request => BootStatus::Request,
             S::Ok => BootStatus::Ok,
