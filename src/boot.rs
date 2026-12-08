@@ -1,5 +1,5 @@
 //! The firmware update steps `OscClient` runs one call each, in
-//! `osc_client::boot::update`'s order: [`enter`] in osc mode, [`list`] into
+//! `Client::boot_update`'s order: [`enter`] in osc mode, [`list`] into
 //! tinyboot, [`install`] per device, [`reset_all`] back to osc, then
 //! `discover` and `identity` to confirm. Generic over the pipe, so the fake
 //! runs them natively.
@@ -11,13 +11,13 @@ use osc_client::{BusMode, Client, Error};
 use crate::types::{BaudRate, BootRow, Found, InstallVerdict};
 
 pub async fn enter<P: Pipe>(c: &mut Client<P>, rate: BaudRate) -> Result<Vec<Found>, Error> {
-    let roster = boot::enter(c, rate.into()).await?;
+    let roster = c.boot_enter(rate.into()).await?;
     Ok(roster.iter().map(Found::from).collect())
 }
 
 pub async fn list<P: Pipe>(c: &mut Client<P>, rate: BaudRate) -> Result<Vec<BootRow>, Error> {
     c.set_bus(BusMode::Tinyboot, hz(rate)).await?;
-    Ok(boot::list(c).await?.iter().map(BootRow::from).collect())
+    Ok(c.boot_list().await?.iter().map(BootRow::from).collect())
 }
 
 /// A verdict on the device resolves; anything else is the link's `Err`.
@@ -27,7 +27,7 @@ pub async fn install<P: Pipe>(
     image: &Image,
     progress: impl FnMut(u32, u32),
 ) -> Result<InstallVerdict, Error> {
-    match boot::install(c, uid, image, progress).await {
+    match c.boot_install(&uid.to_vec().into(), image, progress).await {
         Ok(()) => Ok(InstallVerdict::Installed),
         Err(Error::Install(e)) => InstallVerdict::try_from(e).map_err(Error::Install),
         Err(Error::Boot(s)) => Ok(InstallVerdict::Status { status: s.into() }),
@@ -38,7 +38,7 @@ pub async fn install<P: Pipe>(
 /// Resolves once the apps are up: they are in bringup for up to
 /// [`boot::APP_UP`] after the reset, and a walk before then misses them.
 pub async fn reset_all<P: Pipe>(c: &mut Client<P>, rate: BaudRate) -> Result<(), Error> {
-    boot::reset_all(c).await?;
+    c.boot_reset_all().await?;
     c.set_bus(BusMode::Osc, hz(rate)).await?;
     c.pause(boot::APP_UP).await;
     Ok(())
@@ -52,9 +52,8 @@ fn hz(rate: BaudRate) -> u32 {
 mod tests {
     use super::*;
     use futures_lite::future::block_on;
-    use osc_client::common;
+    use osc_client::Id;
     use osc_client::fake::FakePipe;
-    use osc_client::{Id, mgmt};
     use osc_servo_abi::version::pack_version;
 
     use crate::types::{BootStatus, FakeFail, FakeServo, ImageCheck, Version};
@@ -80,9 +79,7 @@ mod tests {
     }
 
     fn fw(c: &mut Client<FakePipe>, id: u8) -> u16 {
-        block_on(common::identity(c, Id::new(id)))
-            .expect("identity")
-            .fw
+        block_on(c.identity(Id::new(id))).expect("identity").fw
     }
 
     fn row<'a>(rows: &'a [BootRow], uid: &str) -> &'a BootRow {
@@ -132,7 +129,7 @@ mod tests {
         );
 
         block_on(reset_all(&mut c, BaudRate::B1000000)).expect("reset");
-        let found = block_on(mgmt::discover(&mut c)).expect("discover");
+        let found = block_on(c.discover()).expect("discover");
         let ids: Vec<u8> = found.iter().map(|f| f.id.as_byte()).collect();
         assert_eq!(ids, [1, 2, 3]);
         assert_eq!([fw(&mut c, 1), fw(&mut c, 2), fw(&mut c, 3)], [v, old, v]);

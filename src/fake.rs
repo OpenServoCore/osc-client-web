@@ -1,7 +1,7 @@
 //! The simulated fleet behind `OscClient.fake`: the roster built into a
 //! [`FakePipe`], target-independent so native tests run it.
 
-use osc_client::boot::{Cmd, Status};
+use osc_client::boot::{Cmd, TbStatus};
 use osc_client::fake::{FakePipe, TelSample, TelemetryTick, TickFlags, duty_counts, uid_of};
 
 use crate::types::{FakeFail, FakeServo, Track};
@@ -43,7 +43,7 @@ pub fn pipe(fleet: Vec<FakeServo>) -> Result<FakePipe, String> {
                 FakeFail::Erase => Cmd::Erase,
                 FakeFail::Write => Cmd::Write,
             };
-            sim.fail_next_boot(i, cmd, Status::WriteError);
+            sim.fail_next_boot(i, cmd, TbStatus::WriteError);
         }
     }
     Ok(pipe)

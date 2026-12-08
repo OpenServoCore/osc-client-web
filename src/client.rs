@@ -17,10 +17,7 @@ use osc_client::boot::Image;
 use osc_client::descriptor as desc;
 use osc_client::pipe::Pipe;
 use osc_client::webusb::{UsbDevice, WebUsbPipe, close_device};
-use osc_client::{
-    Client, Error, Id, Inst, Invalid, Opcode, Outcome, ResultCode, common, mgmt, pos_lut,
-    store_state,
-};
+use osc_client::{Client, Error, Id, Inst, Invalid, Opcode, Outcome, ResultCode, pos_lut};
 use osc_protocol::build;
 use osc_servo_abi::tel::RowCheck;
 use tsify::{Ts, Tsify};
@@ -194,7 +191,7 @@ impl OscClient {
             Lent::Fake(c) => *g = State::Open(Backend::Fake(c)),
         }
         drop(g);
-        match cmd!(self, |c| mgmt::find_bus_baud(c).await?) {
+        match cmd!(self, |c| c.find_bus_baud().await?) {
             Some(r) => Ok(Some(BaudRate::from(r).into_ts()?)),
             None => Ok(None),
         }
@@ -241,14 +238,14 @@ impl OscClient {
 
     #[wasm_bindgen(js_name = busPresent)]
     pub async fn bus_present(&self) -> Result<bool, JsError> {
-        Ok(cmd!(self, |c| mgmt::bus_present(c).await?))
+        Ok(cmd!(self, |c| c.bus_present().await?))
     }
 
     /// Probe the rates for the bus; the bus controller stays at the found
     /// rate.
     #[wasm_bindgen(js_name = findBusBaud)]
     pub async fn find_bus_baud(&self) -> Result<Option<Ts<BaudRate>>, JsError> {
-        match cmd!(self, |c| mgmt::find_bus_baud(c).await?) {
+        match cmd!(self, |c| c.find_bus_baud().await?) {
             Some(r) => Ok(Some(BaudRate::from(r).into_ts()?)),
             None => Ok(None),
         }
@@ -264,7 +261,7 @@ impl OscClient {
 
     #[wasm_bindgen(unchecked_return_type = "Found[]")]
     pub async fn discover(&self) -> Result<JsValue, JsError> {
-        let found = cmd!(self, |c| mgmt::discover(c).await?);
+        let found = cmd!(self, |c| c.discover().await?);
         list(found.iter().map(Found::from))
     }
 
@@ -273,18 +270,18 @@ impl OscClient {
     }
 
     pub async fn identity(&self, id: u8) -> Result<Ts<Identity>, JsError> {
-        let v = cmd!(self, |c| common::identity(c, Id::new(id)).await?);
+        let v = cmd!(self, |c| c.identity(Id::new(id)).await?);
         Ok(Identity::from(v).into_ts()?)
     }
 
     pub async fn health(&self, id: u8) -> Result<Ts<Health>, JsError> {
-        let v = cmd!(self, |c| common::health(c, Id::new(id)).await?);
+        let v = cmd!(self, |c| c.health(Id::new(id)).await?);
         Ok(Health::from(v).into_ts()?)
     }
 
     #[wasm_bindgen(js_name = clearCounters)]
     pub async fn clear_counters(&self, id: u8) -> Result<(), JsError> {
-        cmd!(self, |c| common::clear_counters(c, Id::new(id)).await?);
+        cmd!(self, |c| c.clear_counters(Id::new(id)).await?);
         Ok(())
     }
 
@@ -293,8 +290,7 @@ impl OscClient {
     /// refuses, with the operator lines.
     #[wasm_bindgen(js_name = storeState)]
     pub async fn store_state(&self, id: u8, d: &Descriptor) -> Result<Ts<StoreState>, JsError> {
-        let s = cmd!(self, |c| store_state::read(c, Id::new(id), d.inner())
-            .await?);
+        let s = cmd!(self, |c| c.store_state(Id::new(id), d.inner()).await?);
         Ok(StoreState::from(s).into_ts()?)
     }
 
@@ -302,14 +298,16 @@ impl OscClient {
     /// `pos_lut_state`.
     #[wasm_bindgen(js_name = readPosLut)]
     pub async fn read_pos_lut(&self, id: u8, d: &Descriptor) -> Result<Ts<PosLut>, JsError> {
-        let l = cmd!(self, |c| pos_lut::read(c, Id::new(id), d.inner()).await?);
+        let l = cmd!(self, |c| c.pos_lut(Id::new(id), d.inner()).await?);
         Ok(PosLut::from(l).into_ts()?)
     }
 
     /// `pos_lut_state` alone.
     #[wasm_bindgen(js_name = posLutState)]
     pub async fn pos_lut_state(&self, id: u8, d: &Descriptor) -> Result<u8, JsError> {
-        Ok(cmd!(self, |c| pos_lut::state(c, Id::new(id), d.inner()).await?))
+        Ok(cmd!(self, |c| c
+            .pos_lut_state(Id::new(id), d.inner())
+            .await?))
     }
 
     /// STORE the 256 points, COMMIT and read them back: resolves once the
@@ -330,7 +328,8 @@ impl OscClient {
                 k.len()
             ))
         })?;
-        cmd!(self, |c| pos_lut::write(c, Id::new(id), d.inner(), &points)
+        cmd!(self, |c| c
+            .pos_lut_write(Id::new(id), d.inner(), &points)
             .await?);
         Ok(())
     }
@@ -338,7 +337,7 @@ impl OscClient {
     /// Back to IDENTITY: an all-zero table STOREd and COMMITted.
     #[wasm_bindgen(js_name = clearPosLut)]
     pub async fn clear_pos_lut(&self, id: u8, d: &Descriptor) -> Result<(), JsError> {
-        cmd!(self, |c| pos_lut::clear(c, Id::new(id), d.inner()).await?);
+        cmd!(self, |c| c.pos_lut_clear(Id::new(id), d.inner()).await?);
         Ok(())
     }
 
@@ -371,7 +370,7 @@ impl OscClient {
         #[wasm_bindgen(js_name = newId)] new_id: u8,
     ) -> Result<(), JsError> {
         let uid = crate::uid::parse(uid).map_err(|e| JsError::new(&e))?;
-        cmd!(self, |c| mgmt::assign(c, &uid, Id::new(new_id)).await?);
+        cmd!(self, |c| c.assign(&uid, Id::new(new_id)).await?);
         Ok(())
     }
 
@@ -384,7 +383,7 @@ impl OscClient {
     ) -> Result<JsValue, JsError> {
         let rate: BaudRate = rate.to_rust()?;
         let ids: Vec<Id> = ids.into_iter().map(Id::new).collect();
-        let roster = cmd!(self, |c| mgmt::set_baud(c, &ids, rate.into()).await?);
+        let roster = cmd!(self, |c| c.set_baud(&ids, rate.into()).await?);
         list(roster.iter().map(|&(id, alive)| Alive {
             id: id.as_byte(),
             alive,
@@ -400,8 +399,7 @@ impl OscClient {
         us: u16,
     ) -> Result<JsValue, JsError> {
         let ids: Vec<Id> = ids.into_iter().map(Id::new).collect();
-        let rewritten = cmd!(self, |c| common::sync_response_deadline(c, &ids, us)
-            .await?);
+        let rewritten = cmd!(self, |c| c.sync_response_deadline(&ids, us).await?);
         list(rewritten.iter().map(|&(id, held)| DeadlineRewrite {
             id: id.as_byte(),
             held,
@@ -409,17 +407,17 @@ impl OscClient {
     }
 
     pub async fn save(&self, id: u8) -> Result<(), JsError> {
-        cmd!(self, |c| mgmt::save(c, Id::new(id)).await?);
+        cmd!(self, |c| c.save(Id::new(id)).await?);
         Ok(())
     }
 
     pub async fn reboot(&self, id: u8) -> Result<(), JsError> {
-        cmd!(self, |c| mgmt::reboot(c, Id::new(id)).await?);
+        cmd!(self, |c| c.reboot(Id::new(id)).await?);
         Ok(())
     }
 
     pub async fn factory(&self, id: u8) -> Result<(), JsError> {
-        cmd!(self, |c| mgmt::factory(c, Id::new(id)).await?);
+        cmd!(self, |c| c.factory(Id::new(id)).await?);
         Ok(())
     }
 
